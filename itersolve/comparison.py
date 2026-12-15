@@ -3,8 +3,6 @@
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from .results import SolverResult
@@ -33,12 +31,19 @@ def compare_methods(
     tol: float = 1e-6,
     max_iter: int = 1000,
     omega: float = 1.25,
+    skip_inapplicable: bool = True,
 ) -> Dict[str, SolverResult]:
-    """Run multiple iterative solvers on the same linear system."""
+    """Run applicable iterative solvers on the same linear system."""
     A_arr, b_arr = as_system(A, b)
     results: Dict[str, SolverResult] = {}
     for m in methods:
-        results[m] = solve(A_arr, b_arr, method=m, x0=x0, tol=tol, max_iter=max_iter, omega=omega)
+        try:
+            results[m] = solve(
+                A_arr, b_arr, method=m, x0=x0, tol=tol, max_iter=max_iter, omega=omega
+            )
+        except ValueError:
+            if not skip_inapplicable:
+                raise
     return results
 
 
@@ -107,19 +112,27 @@ def find_optimal_omega(
 ) -> tuple[float, List[tuple[float, int, bool]]]:
     """Grid-search relaxation parameter omega in (0, 2) minimizing SOR iterations."""
     A_arr, b_arr = as_system(A, b)
-    if omegas is None:
-        omegas = np.round(np.linspace(0.1, 1.9, 19), 2)
+    omega_list = (
+        list(np.round(np.linspace(0.1, 1.9, 19), 2))
+        if omegas is None
+        else [float(w) for w in omegas]
+    )
+    if not omega_list:
+        raise ValueError("omegas must contain at least one candidate value")
 
     sweep_results: List[tuple[float, int, bool]] = []
-    best_omega = 1.0
+    best_omega: Optional[float] = None
     best_iter = max_iter + 1
 
-    for w in omegas:
-        res = sor(A_arr, b_arr, omega=float(w), x0=x0, tol=tol, max_iter=max_iter)
-        sweep_results.append((float(w), res.iterations, res.converged))
+    for w in omega_list:
+        res = sor(A_arr, b_arr, omega=w, x0=x0, tol=tol, max_iter=max_iter)
+        sweep_results.append((w, res.iterations, res.converged))
         if res.converged and res.iterations < best_iter:
             best_iter = res.iterations
-            best_omega = float(w)
+            best_omega = w
+
+    if best_omega is None:
+        raise ValueError("SOR did not converge for any candidate omega in the grid")
 
     return best_omega, sweep_results
 

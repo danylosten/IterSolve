@@ -1,6 +1,7 @@
 """Tests for solver comparison utilities and omega optimization."""
 
 import numpy as np
+import pytest
 
 from itersolve.comparison import (
     build_comparison_table,
@@ -54,3 +55,19 @@ def test_plot_comparison_headless(tmp_path):
 
     plot_comparison(results, save_path=str(out_file), show=False)
     assert out_file.exists()
+
+
+def test_compare_methods_skips_cg_on_nonsymmetric():
+    A = np.array([[5.0, 2.0], [1.0, 4.0]])
+    b = np.array([7.0, 5.0])
+    results = compare_methods(A, b, tol=1e-7)
+    assert set(results.keys()) == {"jacobi", "gauss_seidel", "sor"}
+    for res in results.values():
+        assert res.converged is True
+
+
+def test_find_optimal_omega_raises_when_none_converge():
+    A = np.array([[1.0, 3.0], [3.0, 1.0]])
+    b = np.array([4.0, 4.0])
+    with pytest.raises(ValueError, match="did not converge"):
+        find_optimal_omega(A, b, omegas=[1.5], max_iter=5)
