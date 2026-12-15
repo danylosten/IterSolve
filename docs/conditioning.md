@@ -1,56 +1,56 @@
-# Аналіз обумовленості матриць
+# Matrix conditioning
 
-Модуль `itersolve.conditioning` досліджує, як похибки в коефіцієнтах системи $Ax=b$ і правій частині впливають на розв’язок. Він працює з дійсними щільними масивами. Для задач, пов’язаних із розв’язанням СЛАР, матриця має бути квадратною, а вектор $b$ має містити стільки елементів, скільки в матриці рядків.
+The `itersolve.conditioning` module measures how changes to a matrix or its right-hand side affect the solution of $Ax=b$. It accepts dense real arrays. System analysis requires a square matrix and a one-dimensional vector with one element per row.
 
-## Функції
+## Public functions
 
-| Функція | Призначення |
+| Function | Purpose |
 | --- | --- |
-| `matrix_norm(A, ord=2)` | Норма матриці, зокрема прямокутної. Доступні `1`, `2`, `np.inf` та `"fro"`. |
-| `condition_number(A, ord=2)` | Число обумовленості квадратної матриці в одній із тих самих норм. Для чисельно виродженої матриці повертає `inf`. |
-| `is_singular(A)` | Перевіряє чисельну виродженість за сингулярними числами. |
-| `classify_conditioning(A)` | Повертає `well_conditioned` для $\kappa_2<10^3$, `moderately_conditioned` до $10^8$, `ill_conditioned` від $10^8$ і `numerically_singular` при втраті чисельного рангу. Межі $10^3$ та $10^8$ вибрано для навчального порівняння. |
-| `perturb_matrix(A, epsilon=1e-6, seed=42)` | Створює нову матрицю зі збуренням заданої відносної величини у спектральній нормі. |
-| `perturb_vector(b, epsilon=1e-6, seed=42)` | Створює новий вектор зі збуренням заданої відносної величини у евклідовій нормі. |
-| `sensitivity_analysis(A, b, epsilon=1e-6, seed=42)` | Повертає виміряні збурення входу, абсолютну й відносну зміну розв’язку для `A`, `b` і `A+b`, а також верхню оцінку для випадку `b`. |
-| `hilbert_matrix(n)` | Повертає матрицю Гільберта розміру $n\times n$. |
-| `plot_sensitivity(result, ax=None)` | Будує графік відносних змін розв’язку та повертає об’єкт Matplotlib `Axes`. |
+| `matrix_norm(A, ord=2)` | Computes a matrix norm. Rectangular matrices are supported. |
+| `condition_number(A, ord=2)` | Computes the condition number in the 1, spectral, infinity, or Frobenius norm. |
+| `is_singular(A)` | Detects numerical rank deficiency using singular values. |
+| `classify_conditioning(A)` | Classifies the spectrum as well, moderately, or poorly conditioned using thresholds $10^3$ and $10^8$. Rank deficiency has its own label. |
+| `perturb_matrix(A, epsilon=1e-6, seed=42)` | Adds a random perturbation of the specified relative size in the spectral norm. |
+| `perturb_vector(b, epsilon=1e-6, seed=42)` | Adds a random perturbation of the specified relative size in the Euclidean norm. |
+| `sensitivity_analysis(A, b, epsilon=1e-6, seed=42)` | Reports input changes and solution errors for matrix-only, vector-only, and joint perturbations. |
+| `hilbert_matrix(n)` | Constructs an $n\times n$ Hilbert matrix. |
+| `plot_sensitivity(result, ax=None)` | Draws the measured relative solution changes and returns the axes. |
 
-## Як працює аналіз
+## Numerical method
 
-У вибраній нормі число обумовленості дорівнює $\kappa(A)=\|A\|\|A^{-1}\|$. У спектральній нормі обчислюємо $\kappa_2(A)=\sigma_{\max}/\sigma_{\min}$ через SVD. Поріг чисельної виродженості для квадратної матриці розміру $n$ становить $\sigma_{\min}/\sigma_{\max}\le n\,\varepsilon_{\mathrm{float64}}$. [Документація NumPy про cond](https://numpy.org/doc/stable/reference/generated/numpy.linalg.cond.html), [поріг SVD у matrix_rank](https://numpy.org/doc/stable/reference/generated/numpy.linalg.matrix_rank.html).
+The condition number is $\kappa(A)=\|A\|\|A^{-1}\|$. In the spectral norm it equals $\sigma_{\max}/\sigma_{\min}$. For a square matrix of dimension $n$, IterSolve treats $\sigma_{\min}/\sigma_{\max}\le n\varepsilon_{\mathrm{float64}}$ as numerical rank loss and reports an infinite condition number. [NumPy condition numbers](https://numpy.org/doc/stable/reference/generated/numpy.linalg.cond.html), [NumPy numerical rank](https://numpy.org/doc/stable/reference/generated/numpy.linalg.matrix_rank.html)
 
-За фіксованого $A$ і ненульового $b$ виконується оцінка
+For fixed $A$ and nonzero $b$, the relative change due to perturbing the right-hand side satisfies
 
 $$
 \frac{\|\Delta x\|_2}{\|x\|_2}
-\le \kappa_2(A) \frac{\|\Delta b\|_2}{\|b\|_2}.
+\le \kappa_2(A)\frac{\|\Delta b\|_2}{\|b\|_2}.
 $$
 
-Програма окремо розв’язує вихідну систему та три збурені системи. Величина збурення матриці задається у спектральній нормі, а вектора в евклідовій. Для відтворюваності псевдовипадкові напрями генеруються із заданим `seed`. Якщо вихідний розв’язок дорівнює нулю, відносна зміна позначається `nan`, а абсолютна доступна. Чисельно вироджена вихідна система спричиняє `numpy.linalg.LinAlgError`.
+The module solves the original system and the three perturbed systems. The seed fixes the pseudorandom perturbation directions. An undefined relative change is reported as `nan`, while the absolute change is available when the perturbed system can be solved. A numerically singular original system raises `numpy.linalg.LinAlgError`.
 
-## Запуск
+## Run the example and experiments
 
-З кореня репозиторію в активованому віртуальному середовищі
+From the repository root, install the project in a virtual environment and run
 
 ```bash
-python -m pip install numpy matplotlib pytest
+python -m pip install -e ".[dev]"
 python -m pytest tests/test_conditioning.py
 python -m examples.conditioning_demo
 python -m experiments.conditioning_experiments --output /tmp/itersolve-conditioning
 ```
 
-Для запуску прикладу без графічного вікна передай `--save /tmp/conditioning-demo.png`. Скрипт експериментів зберігає `hilbert.csv`, `hilbert.png`, `sensitivity.csv` і `sensitivity.png`. На логарифмічному графіку матриць Гільберта відображаються скінченні значення, а CSV містить усі досліджені розміри.
+Pass `--save /tmp/conditioning-demo.png` to render the demo without a graphical window. The experiment writes `hilbert.csv`, `hilbert.png`, `sensitivity.csv`, and `sensitivity.png`. The logarithmic plot includes finite values, and the CSV includes all examined sizes.
 
-## Результати експерименту
+## Experiment results
 
-Для матриць Гільберта $\kappa_2$ зросло з приблизно $19{,}3$ при $n=2$ до $1{,}52\cdot10^{10}$ при $n=8$ і $1{,}60\cdot10^{13}$ при $n=10$. Матриця $H_{12}$ досягла порога чисельної виродженості у float64.
+For Hilbert matrices, $\kappa_2$ grew from roughly $19.3$ at $n=2$ to $1.52\cdot10^{10}$ at $n=8$ and $1.60\cdot10^{13}$ at $n=10$. The matrix $H_{12}$ reached the numerical rank-loss threshold in float64.
 
-У таблиці наведено відносну зміну розв’язку для збурення величини $10^{-6}$, напряму з `seed=42` і вихідного розв’язку $x=(1,1,1,1,1)^T$.
+The table shows relative solution changes for a perturbation of size $10^{-6}$ using `seed=42` and original solution $x=(1,1,1,1,1)^T$.
 
-| Матриця | Збурення тільки $A$ | Збурення тільки $b$ | Збурення $A$ і $b$ разом |
+| Matrix | Only $A$ | Only $b$ | Both $A$ and $b$ |
 | --- | ---: | ---: | ---: |
-| Одинична $I_5$ | $6{,}77\cdot10^{-7}$ | $1{,}00\cdot10^{-6}$ | $1{,}21\cdot10^{-6}$ |
-| Гільберта $H_5$ | $1{,}55\cdot10^{-1}$ | $1{,}53\cdot10^{-2}$ | $1{,}68\cdot10^{-1}$ |
+| Identity $I_5$ | $6.77\cdot10^{-7}$ | $1.00\cdot10^{-6}$ | $1.21\cdot10^{-6}$ |
+| Hilbert $H_5$ | $1.55\cdot10^{-1}$ | $1.53\cdot10^{-2}$ | $1.68\cdot10^{-1}$ |
 
-Для $H_5$ верхня оцінка при збуренні тільки $b$ становила приблизно $0{,}477$, а виміряна зміна склала $0{,}0153$. Фактичне підсилення залежить від напряму збурення.
+For $H_5$, the upper bound for the right-hand-side perturbation was about $0.477$, while the measured change was $0.0153$. The observed amplification depends on the perturbation direction.

@@ -12,7 +12,22 @@ from .utils import as_system, as_vector
 
 @dataclass
 class ComparisonRow:
-    """Single row of solver benchmark metrics."""
+    """Store summary metrics for one method in a comparison table.
+
+    Attributes:
+        method: Name used in the comparison.
+        converged: Whether the solver reached the tolerance.
+        iterations: Number of completed iterations.
+        execution_time: Solver time in seconds.
+        final_residual: Norm of the final residual.
+        reference_error: Euclidean error against a reference, or None.
+        omega: Relaxation factor for SOR, or None.
+
+    Examples:
+        >>> row = ComparisonRow("jacobi", True, 1, 0.001, 0.0, None)
+        >>> row.iterations
+        1
+    """
 
     method: str
     converged: bool
@@ -33,7 +48,31 @@ def compare_methods(
     omega: float = 1.25,
     skip_inapplicable: bool = True,
 ) -> Dict[str, SolverResult]:
-    """Run applicable iterative solvers on the same linear system."""
+    """Run multiple iterative methods on the same system.
+
+    Args:
+        A: Finite square coefficient matrix.
+        b: Right-hand-side vector.
+        methods: Solver names understood by solve.
+        x0: Initial guess shared by the methods.
+        tol: Positive finite absolute residual tolerance.
+        max_iter: Positive iteration limit per method.
+        omega: SOR relaxation factor in (0, 2).
+        skip_inapplicable: Skip methods that reject the matrix when true.
+
+    Returns:
+        A dictionary keyed by the supplied method names. If every
+        method is skipped, it is empty.
+
+    Raises:
+        ValueError: If the system, initial guess, names, or options
+            are invalid, or a method rejects the matrix in strict mode.
+        ZeroDivisionError: If a method rejects the diagonal in strict mode.
+
+    Examples:
+        >>> list(compare_methods([[2]], [4], methods=("jacobi",)))
+        ['jacobi']
+    """
     A_arr, b_arr = as_system(A, b)
     n = len(A_arr)
 
@@ -76,7 +115,27 @@ def build_comparison_table(
     b: Optional[np.ndarray] = None,
     x_exact: Optional[np.ndarray] = None,
 ) -> List[ComparisonRow]:
-    """Build structured comparison metrics including L2 error against reference solution."""
+    """Summarize solver outcomes and optional reference errors.
+
+    Args:
+        results: Dictionary returned by compare_methods.
+        A: Coefficient matrix for an optional direct reference.
+        b: Right-hand side for an optional direct reference.
+        x_exact: Optional reference solution, taking precedence over A and b.
+
+    Returns:
+        One ComparisonRow for each entry in results. The reference
+        error is omitted if no reference was provided or computed.
+
+    Raises:
+        ValueError: If supplied reference inputs are invalid.
+        numpy.linalg.LinAlgError: If the direct reference system is singular.
+
+    Examples:
+        >>> results = compare_methods([[2]], [4], methods=("jacobi",))
+        >>> build_comparison_table(results, x_exact=[2])[0].reference_error
+        0.0
+    """
     if x_exact is None and A is not None and b is not None:
         A_arr, b_arr = as_system(A, b)
         x_exact_arr = np.linalg.solve(A_arr, b_arr)
@@ -107,7 +166,18 @@ def build_comparison_table(
 
 
 def format_comparison_table(rows: List[ComparisonRow]) -> str:
-    """Format comparison rows as a readable ASCII/Markdown-compatible table."""
+    """Format comparison rows as a fixed-width text table.
+
+    Args:
+        rows: ComparisonRow objects to display.
+
+    Returns:
+        Text with headings, timing, residuals, and reference errors.
+
+    Examples:
+        >>> "Residual" in format_comparison_table([])
+        True
+    """
     header = (
         f"{'Method':<22} | {'Converged':<9} | {'Iterations':<10} | "
         f"{'Time (s)':<11} | {'Residual':<12} | {'Error (L2)':<12}"
@@ -133,7 +203,29 @@ def find_optimal_omega(
     tol: float = 1e-6,
     max_iter: int = 1000,
 ) -> tuple[float, List[tuple[float, int, bool]]]:
-    """Grid-search relaxation parameter omega in (0, 2) minimizing SOR iterations."""
+    """Select the SOR candidate that converges in the fewest iterations.
+
+    Args:
+        A: Finite square coefficient matrix.
+        b: Right-hand-side vector.
+        omegas: Optional iterable of relaxation factors in (0, 2).
+        x0: Initial guess for each candidate.
+        tol: Positive finite absolute residual tolerance.
+        max_iter: Positive iteration limit per candidate.
+
+    Returns:
+        The best omega and a list of (omega, iterations, converged)
+        for all candidates. Ties favor the first candidate in the grid.
+
+    Raises:
+        ValueError: If inputs are invalid, the grid is empty, or
+            no candidate converges within the iteration limit.
+        ZeroDivisionError: If the SOR solver rejects the diagonal.
+
+    Examples:
+        >>> find_optimal_omega([[2]], [4], omegas=[1.0])[0]
+        1.0
+    """
     A_arr, b_arr = as_system(A, b)
     omega_list = (
         list(np.round(np.linspace(0.1, 1.9, 19), 2))
@@ -165,7 +257,20 @@ def plot_comparison(
     save_path: Optional[str] = None,
     show: bool = True,
 ) -> None:
-    """Plot residual convergence history (log scale) and total iteration counts."""
+    """Plot residual histories and iteration counts.
+
+    Args:
+        results: Dictionary returned by compare_methods.
+        save_path: Optional output filename for the plot.
+        show: Display the figure when true. Otherwise close it after saving.
+
+    Returns:
+        None.
+
+    Examples:
+        >>> results = compare_methods([[2]], [4], methods=("jacobi",))
+        >>> plot_comparison(results, show=False)
+    """
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
 
     for name, res in results.items():
