@@ -3,21 +3,7 @@
 import numpy as np
 
 from itersolve.convergence import check_convergence
-
-
-def _jacobi_steps(a: np.ndarray, b: np.ndarray, x0: np.ndarray, tol: float = 1e-6, max_iter: int = 100) -> int:
-    """Count Jacobi iterations until residual reaches tol."""
-    x = x0.astype(float).copy()
-    diag = np.diag(a)
-    off_diag = a - np.diag(diag)
-
-    for step in range(1, max_iter + 1):
-        x = (b - off_diag @ x) / diag
-        if not np.isfinite(x).all() or np.linalg.norm(b - a @ x) > 1e10:
-            return -1
-        if np.linalg.norm(b - a @ x) <= tol:
-            return step
-    return max_iter
+from itersolve.solvers import solve
 
 
 def main() -> None:
@@ -36,8 +22,11 @@ def main() -> None:
         rep = check_convergence(mat, method="jacobi")
         print(name, rep)
         for g_name, x0 in guesses.items():
-            steps = _jacobi_steps(mat, b, x0)
-            print(f"  guess={g_name}: steps={steps}")
+            res = solve(mat, b, method="jacobi", x0=x0)
+            print(
+                f"  guess={g_name}: converged={res.converged}, "
+                f"iterations={res.iterations}, history_len={len(res.residual_history)}"
+            )
 
 
 if __name__ == "__main__":
