@@ -14,7 +14,7 @@ from itersolve.convergence import (  # noqa: E402
     plot_residual_history,
     spectral_radius,
 )
-from itersolve.results import SolveResult  # noqa: E402
+from itersolve.results import SolverResult  # noqa: E402
 
 
 def test_diagonal_dominance_and_positive_definiteness() -> None:
@@ -47,6 +47,41 @@ def test_iteration_matrices_and_spectral_radius() -> None:
     assert check_convergence(a_div, method="jacobi").is_convergent is False
 
 
+def test_iteration_matrix_matches_single_step() -> None:
+    """Verify Jacobi, Gauss-Seidel, and SOR iteration matrices against one step of Ax = b."""
+    a = np.array([[6.0, -1.0, 0.5], [-1.0, 7.0, -1.0], [0.5, -1.0, 6.0]])
+    b = np.array([1.0, 2.0, -1.0])
+    x0 = np.array([0.5, -0.5, 1.0])
+    x_star = np.linalg.solve(a, b)
+    n = len(b)
+
+    def _step_gs(vec: np.ndarray) -> np.ndarray:
+        nxt = vec.copy()
+        for i in range(n):
+            s1 = sum(a[i, j] * nxt[j] for j in range(i))
+            s2 = sum(a[i, j] * vec[j] for j in range(i + 1, n))
+            nxt[i] = (b[i] - s1 - s2) / a[i, i]
+        return nxt
+
+    def _step_sor(vec: np.ndarray, omega: float) -> np.ndarray:
+        nxt = vec.copy()
+        for i in range(n):
+            s1 = sum(a[i, j] * nxt[j] for j in range(i))
+            s2 = sum(a[i, j] * vec[j] for j in range(i + 1, n))
+            x_gs = (b[i] - s1 - s2) / a[i, i]
+            nxt[i] = (1.0 - omega) * vec[i] + omega * x_gs
+        return nxt
+
+    t_gs = iteration_matrix(a, method="gauss_seidel")
+    c_gs = (np.eye(n) - t_gs) @ x_star
+    np.testing.assert_allclose(t_gs @ x0 + c_gs, _step_gs(x0))
+
+    omega = 1.15
+    t_sor = iteration_matrix(a, method="sor", omega=omega)
+    c_sor = (np.eye(n) - t_sor) @ x_star
+    np.testing.assert_allclose(t_sor @ x0 + c_sor, _step_sor(x0, omega))
+
+
 def test_invalid_inputs() -> None:
     """Test error handling for invalid inputs."""
     with pytest.raises(ValueError):
@@ -60,7 +95,14 @@ def test_invalid_inputs() -> None:
 
 
 def test_plot_residual_history() -> None:
-    """Test plotting residual history from SolveResult."""
-    res = SolveResult(x=np.zeros(2), iterations=2, converged=True, residual_history=[1.0, 0.2, 0.04])
+    """Test plotting residual history from SolverResult."""
+    res = SolverResult(
+        method="jacobi",
+        solution=np.zeros(2),
+        iterations=2,
+        converged=True,
+        final_residual=0.04,
+        residual_history=[1.0, 0.2, 0.04],
+    )
     ax = plot_residual_history(res)
     assert len(ax.get_lines()) == 1
