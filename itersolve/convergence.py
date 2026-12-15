@@ -9,8 +9,8 @@ from typing import Literal
 import matplotlib.pyplot as plt
 import numpy as np
 
-from itersolve.results import SolveResult
-from itersolve.utils import validate_matrix
+from itersolve.results import SolverResult
+from itersolve.utils import as_matrix
 
 MethodName = Literal["jacobi", "gauss_seidel", "sor"]
 
@@ -54,28 +54,26 @@ def _validate_omega(omega: float | None, method: MethodName) -> float:
 
 
 def _split_matrix(a: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Split matrix A into diagonal D, strictly lower L, and strictly upper U parts."""
-    diag = np.diag(a)
-    if np.any(diag == 0.0):
+    """Split A = D - L - U into diagonal D, strictly lower L, and strictly upper U."""
+    diag_vals = np.diag(a)
+    if np.any(diag_vals == 0.0):
         raise ValueError("Matrix diagonal must not contain zeros")
-    d_mat = np.diag(diag)
-    l_strict = np.tril(a, k=-1)
-    u_strict = np.triu(a, k=1)
+    d_mat = np.diag(diag_vals)
+    l_strict = -np.tril(a, k=-1)
+    u_strict = -np.triu(a, k=1)
     return d_mat, l_strict, u_strict
 
 
-def _get_residual_history(result: SolveResult) -> list[float]:
-    """Extract residual history from SolveResult."""
-    if not isinstance(result, SolveResult):
-        raise TypeError("result must be a SolveResult instance")
-    history = getattr(result, "residual_history", None)
-    if history is None:
-        history = getattr(result, "residuals", None)
-    if history is None or len(history) == 0:
-        raise ValueError("SolveResult must contain a non-empty residual history")
+def _get_residual_history(result: SolverResult) -> list[float]:
+    """Extract non-empty residual history from SolverResult."""
+    if not isinstance(result, SolverResult):
+        raise TypeError("result must be a SolverResult instance")
+    history = result.residual_history
+    if not history:
+        raise ValueError("SolverResult must contain a non-empty residual_history")
     values = [float(v) for v in history]
     if not all(np.isfinite(v) and v >= 0.0 for v in values):
-        raise ValueError("Residual history must contain non-negative finite numbers")
+        raise ValueError("residual_history must contain non-negative finite numbers")
     return values
 
 
@@ -88,7 +86,7 @@ def is_diagonally_dominant(a: np.ndarray, strict: bool = True) -> bool:
         >>> is_diagonally_dominant(a)
         True
     """
-    mat = validate_matrix(a)
+    mat = as_matrix(a, square=True)
     if not isinstance(strict, bool):
         raise TypeError("strict must be a bool")
 
@@ -109,7 +107,7 @@ def is_positive_definite(a: np.ndarray) -> bool:
         >>> is_positive_definite(a)
         True
     """
-    mat = validate_matrix(a)
+    mat = as_matrix(a, square=True)
     sym = 0.5 * (mat + mat.T)
     eigenvalues = np.linalg.eigvalsh(sym)
     return bool(np.all(eigenvalues > 0.0))
@@ -128,15 +126,15 @@ def iteration_matrix(
         >>> iteration_matrix(a, method="jacobi").shape
         (2, 2)
     """
-    mat = validate_matrix(a)
+    mat = as_matrix(a, square=True)
     valid_method = _validate_method(method)
     w = _validate_omega(omega, valid_method)
     d_mat, l_strict, u_strict = _split_matrix(mat)
 
     if valid_method == "jacobi":
-        return np.linalg.solve(d_mat, d_mat - mat)
+        return np.linalg.solve(d_mat, l_strict + u_strict)
     if valid_method == "gauss_seidel":
-        return np.linalg.solve(d_mat - l_strict, -u_strict)
+        return np.linalg.solve(d_mat - l_strict, u_strict)
     return np.linalg.solve(d_mat - w * l_strict, (1.0 - w) * d_mat + w * u_strict)
 
 
@@ -170,7 +168,7 @@ def check_convergence(
         >>> check_convergence(a, method="gauss_seidel").is_convergent
         True
     """
-    mat = validate_matrix(a)
+    mat = as_matrix(a, square=True)
     valid_method = _validate_method(method)
     w = _validate_omega(omega, valid_method)
     rho = spectral_radius(a=mat, method=valid_method, omega=omega if valid_method == "sor" else None)
@@ -185,12 +183,13 @@ def check_convergence(
     )
 
 
-def residual_progression(result: SolveResult) -> Iterator[tuple[int, float]]:
-    """Yield iteration index and residual norm pairs from SolveResult.
+def residual_progression(result: SolverResult) -> Iterator[tuple[int, float]]:
+    """Yield iteration index and residual norm pairs from SolverResult.
 
     Examples:
-        >>> from itersolve.results import SolveResult
-        >>> res = SolveResult(x=[1.0], iterations=1, converged=True, residual_history=[1.0, 0.1])
+        >>> import numpy as np
+        >>> from itersolve.results import SolverResult
+        >>> res = SolverResult(method="jacobi", solution=np.array([1.0]), iterations=1, converged=True, final_residual=0.1, residual_history=[1.0, 0.1])
         >>> list(residual_progression(res))
         [(0, 1.0), (1, 0.1)]
     """
@@ -199,12 +198,13 @@ def residual_progression(result: SolveResult) -> Iterator[tuple[int, float]]:
         yield step, norm
 
 
-def plot_residual_history(result: SolveResult) -> plt.Axes:
-    """Plot residual norms from a SolveResult instance.
+def plot_residual_history(result: SolverResult) -> plt.Axes:
+    """Plot residual norms from a SolverResult instance.
 
     Examples:
-        >>> from itersolve.results import SolveResult
-        >>> res = SolveResult(x=[1.0], iterations=1, converged=True, residual_history=[1.0, 0.1])
+        >>> import numpy as np
+        >>> from itersolve.results import SolverResult
+        >>> res = SolverResult(method="jacobi", solution=np.array([1.0]), iterations=1, converged=True, final_residual=0.1, residual_history=[1.0, 0.1])
         >>> ax = plot_residual_history(res)
         >>> ax.get_xlabel()
         'Iteration'
