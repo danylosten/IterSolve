@@ -35,6 +35,12 @@ def compare_methods(
 ) -> Dict[str, SolverResult]:
     """Run applicable iterative solvers on the same linear system."""
     A_arr, b_arr = as_system(A, b)
+    n = len(A_arr)
+
+    if x0 is not None:
+        x0_arr: Optional[np.ndarray] = as_vector(x0, name="x0", size=n)
+    else:
+        x0_arr = None
 
     if tol <= 0 or not np.isfinite(tol):
         raise ValueError("tol must be a positive finite number")
@@ -56,9 +62,9 @@ def compare_methods(
     for m in method_list:
         try:
             results[m] = solve(
-                A_arr, b_arr, method=m, x0=x0, tol=tol, max_iter=max_iter, omega=omega
+                A_arr, b_arr, method=m, x0=x0_arr, tol=tol, max_iter=max_iter, omega=omega
             )
-        except ValueError:
+        except (ValueError, ZeroDivisionError):
             if not skip_inapplicable:
                 raise
     return results

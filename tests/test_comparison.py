@@ -94,3 +94,21 @@ def test_compare_methods_skips_inapplicable_but_keeps_rest():
     results = compare_methods(A, b, tol=1e-7)
     assert set(results.keys()) == {"jacobi", "gauss_seidel", "sor"}
     assert all(r.converged for r in results.values())
+
+def test_compare_methods_raises_on_invalid_x0():
+    A = np.array([[4.0, 1.0], [1.0, 3.0]])
+    b = np.array([1.0, 2.0])
+    with pytest.raises(ValueError, match="x0"):
+        compare_methods(A, b, x0=np.array([1.0, 2.0, 3.0]))
+    with pytest.raises(ValueError, match="x0"):
+        compare_methods(A, b, x0=np.array([1.0, np.nan]))
+
+
+def test_compare_methods_skips_zero_diagonal_solvers_in_skip_mode():
+    A = np.array([[0.0, 1.0], [1.0, 0.0]])
+    b = np.array([2.0, 3.0])
+    results = compare_methods(A, b, tol=1e-7, skip_inapplicable=True)
+    assert results == {}
+
+    with pytest.raises(ZeroDivisionError):
+        compare_methods(A, b, tol=1e-7, skip_inapplicable=False)
