@@ -70,3 +70,17 @@ def test_zero_diagonal_raises():
         jacobi(A, b)
     with pytest.raises(ZeroDivisionError):
         gauss_seidel(A, b)
+
+def test_small_nonzero_diagonal_allowed():
+    A = np.array([[1e-10, 0.0], [0.0, 2.0]])
+    b = np.array([1e-10, 4.0])
+    res = jacobi(A, b, tol=1e-12, max_iter=10)
+    assert res.converged is True
+    assert np.allclose(res.solution, [1.0, 2.0])
+
+
+def test_negative_definite_symmetric_cg_raises():
+    A = np.array([[-4.0, -1.0], [-1.0, -3.0]])
+    b = np.array([0.0, 0.0])  # even with x0=0 giving zero residual, A is not PD
+    with pytest.raises(ValueError, match="positive definite"):
+        conjugate_gradient(A, b)

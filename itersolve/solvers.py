@@ -39,6 +39,11 @@ def _prepare_solver_inputs(
     return A_arr, b_arr, x_init
 
 
+def _has_zero_diagonal(diag: np.ndarray) -> bool:
+    """Check strictly for exact zero (or subnormal underflow) diagonal entries."""
+    return bool(np.any(np.abs(diag) <= np.finfo(float).tiny))
+
+
 def jacobi(
     A: np.ndarray,
     b: np.ndarray,
@@ -49,7 +54,7 @@ def jacobi(
     """Solve Ax = b using the Jacobi iterative method."""
     A_arr, b_arr, x = _prepare_solver_inputs(A, b, x0, tol, max_iter)
     diag = np.diag(A_arr)
-    if np.any(np.isclose(diag, 0.0)):
+    if _has_zero_diagonal(diag):
         raise ZeroDivisionError("Matrix A has zero diagonal entries; Jacobi cannot proceed")
 
     R = A_arr - np.diagflat(diag)
@@ -112,7 +117,7 @@ def sor(
 
     A_arr, b_arr, x = _prepare_solver_inputs(A, b, x0, tol, max_iter)
     n = len(A_arr)
-    if np.any(np.isclose(np.diag(A_arr), 0.0)):
+    if _has_zero_diagonal(np.diag(A_arr)):
         raise ZeroDivisionError("Matrix A has zero diagonal entries; SOR cannot proceed")
 
     start_time = time.perf_counter()
@@ -161,8 +166,13 @@ def conjugate_gradient(
 ) -> SolverResult:
     """Solve Ax = b using the Conjugate Gradient method (requires SPD matrix A)."""
     A_arr, b_arr, x = _prepare_solver_inputs(A, b, x0, tol, max_iter)
-    if not np.allclose(A_arr, A_arr.T, atol=1e-10):
+    if not np.allclose(A_arr, A_arr.T, rtol=1e-10, atol=1e-12):
         raise ValueError("Conjugate Gradient requires a symmetric matrix A")
+
+    try:
+        np.linalg.cholesky(A_arr)
+    except np.linalg.LinAlgError as exc:
+        raise ValueError("Conjugate Gradient requires a positive definite matrix A") from exc
 
     start_time = time.perf_counter()
     r = b_arr - A_arr @ x
