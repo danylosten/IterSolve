@@ -6,7 +6,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 from .results import SolverResult
-from .solvers import solve, sor
+from .solvers import _SOLVERS, solve, sor
 from .utils import as_system, as_vector
 
 
@@ -35,8 +35,25 @@ def compare_methods(
 ) -> Dict[str, SolverResult]:
     """Run applicable iterative solvers on the same linear system."""
     A_arr, b_arr = as_system(A, b)
+
+    if tol <= 0 or not np.isfinite(tol):
+        raise ValueError("tol must be a positive finite number")
+    if not isinstance(max_iter, int) or max_iter <= 0:
+        raise ValueError("max_iter must be a positive integer")
+    if not (0.0 < omega < 2.0) or not np.isfinite(omega):
+        raise ValueError("omega must be strictly between 0 and 2")
+
+    method_list = list(methods)
+    if not method_list:
+        raise ValueError("methods must contain at least one solver name")
+
+    for m in method_list:
+        key = m.lower().strip()
+        if key not in _SOLVERS:
+            raise ValueError(f"Unknown method '{m}'. Available: {list(_SOLVERS.keys())}")
+
     results: Dict[str, SolverResult] = {}
-    for m in methods:
+    for m in method_list:
         try:
             results[m] = solve(
                 A_arr, b_arr, method=m, x0=x0, tol=tol, max_iter=max_iter, omega=omega
