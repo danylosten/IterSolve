@@ -8,7 +8,22 @@ from .utils import as_matrix, as_system, as_vector
 
 
 def matrix_norm(A, ord=2):
-    """Return the 1, spectral, infinity, or Frobenius norm of a real matrix."""
+    """Compute a norm of a nonempty real matrix.
+
+    Args:
+        A: Finite two-dimensional array, possibly rectangular.
+        ord: Norm order, one of 1, 2, np.inf, or "fro".
+
+    Returns:
+        The selected matrix norm as a float.
+
+    Raises:
+        ValueError: If A or ord is invalid.
+
+    Examples:
+        >>> matrix_norm([[3, 4]], ord="fro")
+        5.0
+    """
     _check_norm(ord)
     return float(np.linalg.norm(as_matrix(A), ord=ord))
 
@@ -30,7 +45,23 @@ def _spectral_condition(A):
 
 
 def condition_number(A, ord=2):
-    """Return the selected condition number, or infinity at numerical rank loss."""
+    """Compute a condition number of a square matrix.
+
+    Args:
+        A: Finite real square matrix.
+        ord: Norm order, one of 1, 2, np.inf, or "fro".
+
+    Returns:
+        The condition number in the requested norm, or infinity
+        when A is numerically rank deficient in float64.
+
+    Raises:
+        ValueError: If A or ord is invalid.
+
+    Examples:
+        >>> condition_number([[4, 0], [0, 2]])
+        2.0
+    """
     _check_norm(ord)
     A = as_matrix(A, square=True)
     kappa = _spectral_condition(A)
@@ -40,12 +71,42 @@ def condition_number(A, ord=2):
 
 
 def is_singular(A):
-    """Test numerical rank loss at the float64 SVD threshold."""
+    """Detect numerical rank deficiency with the float64 SVD threshold.
+
+    Args:
+        A: Finite real square matrix.
+
+    Returns:
+        True if the smallest singular value is numerically zero.
+
+    Raises:
+        ValueError: If A is invalid.
+
+    Examples:
+        >>> is_singular([[1, 2], [2, 4]])
+        True
+    """
     return bool(np.isinf(_spectral_condition(as_matrix(A, square=True))))
 
 
 def classify_conditioning(A):
-    """Label spectral conditioning using thresholds 1e3 and 1e8."""
+    """Classify a square matrix by its spectral condition number.
+
+    Args:
+        A: Finite real square matrix.
+
+    Returns:
+        One of "well_conditioned", "moderately_conditioned",
+        "ill_conditioned", or "numerically_singular". The finite
+        classes change at condition numbers of 1e3 and 1e8.
+
+    Raises:
+        ValueError: If A is invalid.
+
+    Examples:
+        >>> classify_conditioning(np.eye(2))
+        'well_conditioned'
+    """
     kappa = condition_number(A)
     if np.isinf(kappa):
         return "numerically_singular"
@@ -76,12 +137,46 @@ def _norm2(value):
 
 
 def perturb_matrix(A, epsilon=1e-6, *, seed=42):
-    """Return A plus a random perturbation of relative spectral norm epsilon."""
+    """Add a random perturbation scaled in the spectral norm.
+
+    Args:
+        A: Finite real matrix.
+        epsilon: Nonnegative relative perturbation size.
+        seed: Seed accepted by NumPy's random generator.
+
+    Returns:
+        A new matrix. For nonzero A, the perturbation has spectral
+        norm epsilon times the spectral norm of A, up to rounding.
+
+    Raises:
+        ValueError: If the inputs are invalid or the perturbation overflows.
+
+    Examples:
+        >>> np.array_equal(perturb_matrix([[1, 2]], epsilon=0), [[1, 2]])
+        True
+    """
     return _perturb(as_matrix(A), epsilon, _norm2, np.random.default_rng(seed))
 
 
 def perturb_vector(b, epsilon=1e-6, *, seed=42):
-    """Return b plus a random perturbation of relative Euclidean norm epsilon."""
+    """Add a random perturbation scaled in the Euclidean norm.
+
+    Args:
+        b: Finite nonempty real vector.
+        epsilon: Nonnegative relative perturbation size.
+        seed: Seed accepted by NumPy's random generator.
+
+    Returns:
+        A new vector. For nonzero b, the perturbation has Euclidean
+        norm epsilon times the norm of b, up to rounding.
+
+    Raises:
+        ValueError: If the inputs are invalid or the perturbation overflows.
+
+    Examples:
+        >>> bool(np.isclose(np.linalg.norm(perturb_vector([1, 0], 0.1) - [1, 0]), 0.1))
+        True
+    """
     return _perturb(as_vector(b), epsilon, _norm2, np.random.default_rng(seed))
 
 
@@ -93,7 +188,29 @@ def _relative_change(original, changed):
 
 
 def sensitivity_analysis(A, b, epsilon=1e-6, *, seed=42):
-    """Measure changes when perturbing A, b, or both, starting from a full-rank system."""
+    """Measure the sensitivity of a linear system to small input changes.
+
+    Args:
+        A: Finite real square matrix of full numerical rank.
+        b: Finite real vector with one entry per row of A.
+        epsilon: Nonnegative relative perturbation size.
+        seed: Seed accepted by NumPy's random generator.
+
+    Returns:
+        A dictionary containing the spectral condition number, measured
+        relative input changes, the right-hand-side error bound, and
+        absolute and relative solution errors for cases A, b, and A+b.
+        Undefined relative quantities are reported as NaN.
+
+    Raises:
+        ValueError: If an input or perturbation is invalid.
+        numpy.linalg.LinAlgError: If the original system is numerically singular.
+
+    Examples:
+        >>> report = sensitivity_analysis(np.eye(2), [1, 2])
+        >>> sorted(report["cases"])
+        ['A', 'A+b', 'b']
+    """
     A, b = as_system(A, b)
     kappa = condition_number(A)
     if np.isinf(kappa):
@@ -125,7 +242,21 @@ def sensitivity_analysis(A, b, epsilon=1e-6, *, seed=42):
 
 
 def hilbert_matrix(n):
-    """Return the n by n Hilbert matrix with entries 1/(i + j + 1), indexed from zero."""
+    """Construct a Hilbert matrix with zero-based entry 1/(i + j + 1).
+
+    Args:
+        n: Positive integer matrix dimension.
+
+    Returns:
+        An n-by-n floating-point array.
+
+    Raises:
+        ValueError: If n is not a positive integer.
+
+    Examples:
+        >>> hilbert_matrix(2)[0].tolist()
+        [1.0, 0.5]
+    """
     if isinstance(n, bool) or not isinstance(n, Integral) or n < 1:
         raise ValueError("n must be a positive integer")
     indices = np.arange(n, dtype=float)
@@ -133,7 +264,21 @@ def hilbert_matrix(n):
 
 
 def plot_sensitivity(result, *, ax=None):
-    """Plot the measured relative solution changes and return the axes."""
+    """Plot the relative solution change for each perturbation case.
+
+    Args:
+        result: Dictionary returned by sensitivity_analysis.
+        ax: Optional Matplotlib axes to draw on.
+
+    Returns:
+        The axes holding the bar chart.
+
+    Examples:
+        >>> report = sensitivity_analysis(np.eye(2), [1, 2])
+        >>> axes = plot_sensitivity(report)
+        >>> len(axes.patches)
+        3
+    """
     import matplotlib.pyplot as plt
 
     if ax is None:

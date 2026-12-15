@@ -19,6 +19,14 @@ MethodName = Literal["jacobi", "gauss_seidel", "sor"]
 class ConvergenceReport:
     """Convergence check result for a linear system and iterative method.
 
+    Attributes:
+        method: Stationary method name.
+        spectral_radius: Maximum absolute eigenvalue of its iteration matrix.
+        is_convergent: Whether the spectral radius is strictly below one.
+        is_diagonally_dominant: Whether A is strictly row diagonally dominant.
+        is_positive_definite: Whether the symmetric part of A is positive definite.
+        omega: Relaxation factor for SOR, or None.
+
     Examples:
         >>> import numpy as np
         >>> a = np.array([[4.0, -1.0], [-1.0, 4.0]])
@@ -80,6 +88,17 @@ def _get_residual_history(result: SolverResult) -> list[float]:
 def is_diagonally_dominant(a: np.ndarray, strict: bool = True) -> bool:
     """Check whether a square matrix is diagonally dominant by rows.
 
+    Args:
+        a: Finite real square matrix.
+        strict: Use a strict inequality when true.
+
+    Returns:
+        True if each diagonal magnitude meets the row dominance criterion.
+
+    Raises:
+        ValueError: If the matrix is invalid.
+        TypeError: If strict is not a bool.
+
     Examples:
         >>> import numpy as np
         >>> a = np.array([[4.0, -1.0], [-1.0, 4.0]])
@@ -101,6 +120,15 @@ def is_diagonally_dominant(a: np.ndarray, strict: bool = True) -> bool:
 def is_positive_definite(a: np.ndarray) -> bool:
     """Check whether the symmetric part of a square matrix is positive definite.
 
+    Args:
+        a: Finite real square matrix.
+
+    Returns:
+        True if every eigenvalue of (a + a.T) / 2 is positive.
+
+    Raises:
+        ValueError: If the matrix is invalid.
+
     Examples:
         >>> import numpy as np
         >>> a = np.array([[2.0, -1.0], [-1.0, 2.0]])
@@ -119,6 +147,17 @@ def iteration_matrix(
     omega: float | None = None,
 ) -> np.ndarray:
     """Compute the iteration matrix for Jacobi, Gauss-Seidel, or SOR.
+
+    Args:
+        a: Finite real square matrix with a nonzero diagonal.
+        method: "jacobi", "gauss_seidel", or "sor".
+        omega: Relaxation factor in (0, 2), required for SOR only.
+
+    Returns:
+        The matrix T in the affine iteration x_next = T @ x + c.
+
+    Raises:
+        ValueError: If the matrix, method, or omega is invalid.
 
     Examples:
         >>> import numpy as np
@@ -145,6 +184,17 @@ def spectral_radius(
 ) -> float:
     """Compute the spectral radius of the iteration matrix.
 
+    Args:
+        a: Finite real square coefficient matrix with a nonzero diagonal.
+        method: Stationary method used to construct the iteration matrix.
+        omega: Relaxation factor in (0, 2), required for SOR only.
+
+    Returns:
+        The largest absolute eigenvalue of the iteration matrix.
+
+    Raises:
+        ValueError: If the matrix, method, or omega is invalid.
+
     Examples:
         >>> import numpy as np
         >>> a = np.array([[4.0, -1.0], [-1.0, 4.0]])
@@ -161,6 +211,17 @@ def check_convergence(
     omega: float | None = None,
 ) -> ConvergenceReport:
     """Check convergence conditions and matrix properties for an iterative method.
+
+    Args:
+        a: Finite real square coefficient matrix with a nonzero diagonal.
+        method: "jacobi", "gauss_seidel", or "sor".
+        omega: Relaxation factor in (0, 2), required for SOR only.
+
+    Returns:
+        A ConvergenceReport with the spectral radius and matrix properties.
+
+    Raises:
+        ValueError: If the matrix, method, or omega is invalid.
 
     Examples:
         >>> import numpy as np
@@ -186,6 +247,16 @@ def check_convergence(
 def residual_progression(result: SolverResult) -> Iterator[tuple[int, float]]:
     """Yield iteration index and residual norm pairs from SolverResult.
 
+    Args:
+        result: SolverResult with a nonempty history of finite, nonnegative residuals.
+
+    Yields:
+        Pairs of iteration index and residual norm, starting at zero.
+
+    Raises:
+        TypeError: If result is not a SolverResult.
+        ValueError: If the residual history is empty or invalid.
+
     Examples:
         >>> import numpy as np
         >>> from itersolve.results import SolverResult
@@ -200,6 +271,16 @@ def residual_progression(result: SolverResult) -> Iterator[tuple[int, float]]:
 
 def plot_residual_history(result: SolverResult) -> plt.Axes:
     """Plot residual norms from a SolverResult instance.
+
+    Args:
+        result: SolverResult with a nonempty history of finite, nonnegative residuals.
+
+    Returns:
+        The Matplotlib axes for a new figure on a linear scale.
+
+    Raises:
+        TypeError: If result is not a SolverResult.
+        ValueError: If the residual history is empty or invalid.
 
     Examples:
         >>> import numpy as np

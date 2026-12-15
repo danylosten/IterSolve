@@ -41,6 +41,10 @@ python -m pytest
 
 The default plot path is `artifacts/full_demo.png`. Pass `--output` to save it elsewhere. To run the individual demos, use `python -m examples.conditioning_demo`, `python -m examples.convergence_demo`, or `python -m examples.comparison_demo`.
 
+## Real-data control example
+
+[Longley least squares](examples/longley_control.ipynb) uses historical US employment data to build a linear system, compare conditioning before and after regularization, and evaluate the four iterative methods. The dataset is included with the example. See [the project specification](SPEC.md) for the requirements and architecture.
+
 ## Repository structure
 
 | Directory | Contents |
