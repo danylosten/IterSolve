@@ -62,7 +62,8 @@ def test_iteration_matrix_matches_real_solver_step() -> None:
         expected_step = t_mat @ x0 + c_vec
 
         kwargs = {"omega": omega} if omega is not None else {}
-        res = solve(a, b, method=method, x0=x0, max_iter=1, tol=0.0, **kwargs)
+        res = solve(a, b, method=method, x0=x0, max_iter=1, tol=1e-14, **kwargs)
+        assert res.iterations == 1
         np.testing.assert_allclose(res.solution, expected_step)
 
 
