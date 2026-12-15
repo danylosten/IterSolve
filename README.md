@@ -1,14 +1,26 @@
 # IterSolve
 
-IterSolve — навчальна Python-бібліотека для дослідження систем лінійних алгебраїчних рівнянь $Ax=b$. Проєкт охоплює аналіз обумовленості матриць, збіжність ітераційних методів і порівняння розв’язувачів.
+**Навчальна дисципліна** — Спеціальні мови програмування
 
-- [Обумовленість](docs/conditioning.md) — норми матриць, число обумовленості та чутливість розв’язку до збурень.
-- [Збіжність](docs/convergence.md) — матриці ітерацій, спектральний радіус і графік нев’язки.
-- [Розв’язувачі та порівняння](docs/solvers.md) — методи Якобі, Гауса — Зейделя, SOR та спряжених градієнтів.
+**Тема РР** — Розробка Python-бібліотеки для дослідження збіжності ітераційних методів, аналізу обумовленості матриць та порівняльного розв’язання систем лінійних алгебраїчних рівнянь
 
-## Встановлення
+**Виконавці**
 
-Потрібен Python 3.10 або новіший. У корені репозиторію створи віртуальне середовище. Команди активації нижче для macOS і Linux.
+- Стень Данило Володимирович
+- Винарчук Вадим Сергійович
+- Долинський Олександр Андрійович
+
+---
+
+IterSolve is an educational Python library for studying systems of linear equations $Ax=b$. It analyzes matrix conditioning, checks the convergence of stationary iterative methods, and compares iterative solvers.
+
+- [Matrix conditioning](docs/conditioning.md) covers matrix norms, condition numbers, and the sensitivity of solutions to perturbations.
+- [Convergence analysis](docs/convergence.md) covers iteration matrices, spectral radii, and residual plots.
+- [Solvers and comparison](docs/solvers.md) covers the Jacobi, Gauss–Seidel, successive over-relaxation (SOR), and conjugate gradient methods.
+
+## Installation
+
+IterSolve requires Python 3.10 or later. Run these commands from the repository root on macOS or Linux to create a virtual environment and install the package with its test dependencies.
 
 ```bash
 python3 -m venv .venv
@@ -16,27 +28,27 @@ source .venv/bin/activate
 python -m pip install -e ".[dev]"
 ```
 
-VS Code може використовувати інтерпретатор `.venv/bin/python`. Для вибору відкрий **Python: Select Interpreter** у палітрі команд.
+In VS Code, open the Command Palette, run **Python: Select Interpreter**, and select `.venv/bin/python`.
 
-## Спільне демо
+## Full demo
 
-На одній системі приклад оцінює обумовленість і чутливість, прогнозує збіжність стаціонарних методів і порівнює результати чотирьох розв’язувачів. Таблиця містить кількість ітерацій, час, нев’язку та похибку відносно відомого розв’язку. Графік нев’язки зберігається у PNG.
+The full demo uses a single system to measure conditioning and sensitivity, predict the convergence of stationary methods, and compare four solvers. The table reports iteration counts, run times, residual norms, and errors relative to the known solution. The demo also saves a residual plot as a PNG file.
 
 ```bash
 python -m examples.full_demo
 python -m pytest
 ```
 
-Стандартний шлях до графіка — `artifacts/full_demo.png`. Параметр `--output` дозволяє задати інший шлях. Окремі демо запускаються через `python -m examples.conditioning_demo`, `python -m examples.convergence_demo` та `python -m examples.comparison_demo`.
+The default plot path is `artifacts/full_demo.png`. Pass `--output` to save it elsewhere. To run the individual demos, use `python -m examples.conditioning_demo`, `python -m examples.convergence_demo`, or `python -m examples.comparison_demo`.
 
-## Структура
+## Repository structure
 
-| Папка | Вміст |
+| Directory | Contents |
 | --- | --- |
-| `itersolve/` | Код бібліотеки та спільна перевірка вхідних даних |
-| `tests/` | Автоматичні тести |
-| `examples/` | Демонстрації роботи бібліотеки |
-| `experiments/` | Скрипти для відтворення таблиць і графіків |
-| `docs/` | Опис методів і результати експериментів |
+| `itersolve/` | Library modules and shared input validation |
+| `tests/` | Automated tests |
+| `examples/` | Package usage examples |
+| `experiments/` | Scripts for reproducing tables and plots |
+| `docs/` | Method descriptions and experiment results |
 
-Відкривайте pull request зі своєї гілки в `develop`. GitHub Actions запускає тести для pull request і для оновлень `develop` та `main`.
+Open pull requests from your feature branch into `develop`. GitHub Actions runs the tests for pull requests and for pushes to `develop` and `main`.
